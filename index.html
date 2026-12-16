@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Right Triangle Calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #f6f7f9; --card: #ffffff; --text: #1a1d21; --muted: #5f6873;
+  --border: #d9dde3; --accent: #2563eb; --accent-text: #ffffff; --result: #eef3ff;
+  --error: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171b; --card: #1d2227; --text: #eceff3; --muted: #9aa4b0;
+    --border: #323a43; --accent: #5b8def; --accent-text: #0c1220; --result: #1f2a40;
+    --error: #ff8a80;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171b; --card: #1d2227; --text: #eceff3; --muted: #9aa4b0;
+  --border: #323a43; --accent: #5b8def; --accent-text: #0c1220; --result: #1f2a40;
+  --error: #ff8a80;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4; padding: 20px 16px 40px;
+}
+main { max-width: 440px; margin: 0 auto; }
+h1 { font-size: 1.4rem; margin: 8px 0 4px; }
+p.sub { margin: 0 0 18px; color: var(--muted); font-size: 0.95rem; }
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 16px;
+}
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.tabs button {
+  flex: 1; padding: 10px 8px; font: inherit; font-size: 0.9rem;
+  border: 1px solid var(--border); background: transparent; color: var(--text);
+  border-radius: 10px; cursor: pointer;
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+}
+label { display: block; font-size: 0.85rem; color: var(--muted); margin: 12px 0 4px; }
+input {
+  width: 100%; padding: 11px 12px; font: inherit; font-size: 1rem;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg); color: var(--text);
+}
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.msg { color: var(--error); font-size: 0.9rem; min-height: 1.2em; margin: 12px 0 0; }
+.results { margin-top: 12px; background: var(--result); border-radius: 12px; padding: 4px 14px; }
+.row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.row:last-child { border-bottom: none; }
+.row span:first-child { color: var(--muted); }
+.row strong { font-variant-numeric: tabular-nums; }
+.hidden { display: none; }
+.reset {
+  margin-top: 14px; width: 100%; padding: 10px; font: inherit; cursor: pointer;
+  background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 10px;
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Right Triangle Calculator</h1>
+  <p class="sub">Find the hypotenuse, a missing side, and both angles.</p>
+
+  <div class="card">
+    <div class="tabs">
+      <button id="tab1" aria-pressed="true">Two legs</button>
+      <button id="tab2" aria-pressed="false">Leg + hypotenuse</button>
+    </div>
+
+    <label for="in1" id="lab1">Leg a</label>
+    <input id="in1" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 3">
+
+    <label for="in2" id="lab2">Leg b</label>
+    <input id="in2" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 4">
+
+    <label for="unit">Unit (optional)</label>
+    <input id="unit" type="text" maxlength="8" placeholder="ft, m, in&hellip;">
+
+    <p class="msg" id="msg" role="alert"></p>
+
+    <div class="results hidden" id="results">
+      <div class="row"><span>Leg a</span><strong id="ra"></strong></div>
+      <div class="row"><span>Leg b</span><strong id="rb"></strong></div>
+      <div class="row"><span>Hypotenuse c</span><strong id="rc"></strong></div>
+      <div class="row"><span>Angle A (opposite a)</span><strong id="rA"></strong></div>
+      <div class="row"><span>Angle B (opposite b)</span><strong id="rB"></strong></div>
+      <div class="row"><span>Right angle C</span><strong>90.00°</strong></div>
+    </div>
+
+    <button class="reset" id="reset">Clear</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  var mode = 1;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function fmt(n, unit) { return n.toFixed(4).replace(/\.?0+$/, function (m) { return m.length > 1 ? "" : m; }) + (unit ? " " + unit : ""); }
+  function deg(n) { return n.toFixed(2) + "°"; }
+
+  function setMode(m) {
+    mode = m;
+    $("tab1").setAttribute("aria-pressed", m === 1);
+    $("tab2").setAttribute("aria-pressed", m === 2);
+    $("lab1").textContent = m === 1 ? "Leg a" : "Known leg";
+    $("lab2").textContent = m === 1 ? "Leg b" : "Hypotenuse";
+    $("in1").value = ""; $("in2").value = "";
+    calc();
+  }
+
+  function calc() {
+    var v1 = parseFloat($("in1").value), v2 = parseFloat($("in2").value);
+    var unit = $("unit").value.trim();
+    var msg = $("msg"), res = $("results");
+    msg.textContent = "";
+    res.classList.add("hidden");
+    if (isNaN(v1) || isNaN(v2)) return;
+    if (v1 <= 0 || v2 <= 0) { msg.textContent = "Enter numbers greater than 0."; return; }
+
+    var a, b, c;
+    if (mode === 1) {
+      a = v1; b = v2; c = Math.hypot(a, b);
+    } else {
+      a = v1; c = v2;
+      if (a >= c) { msg.textContent = "The hypotenuse must be longer than the leg."; return; }
+      b = Math.sqrt(c * c - a * a);
+    }
+    $("ra").textContent = fmt(a, unit);
+    $("rb").textContent = fmt(b, unit);
+    $("rc").textContent = fmt(c, unit);
+    $("rA").textContent = deg(Math.atan2(a, b) * 180 / Math.PI);
+    $("rB").textContent = deg(Math.atan2(b, a) * 180 / Math.PI);
+    res.classList.remove("hidden");
+  }
+
+  $("tab1").addEventListener("click", function () { setMode(1); });
+  $("tab2").addEventListener("click", function () { setMode(2); });
+  $("in1").addEventListener("input", calc);
+  $("in2").addEventListener("input", calc);
+  $("unit").addEventListener("input", calc);
+  $("reset").addEventListener("click", function () { $("in1").value = ""; $("in2").value = ""; calc(); $("in1").focus(); });
+})();
+</script>
+</body>
+</html>
